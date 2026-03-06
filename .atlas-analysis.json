@@ -1,0 +1,72 @@
+{
+  "projectType": "general",
+  "projectName": "Bet365 RE JS",
+  "projectDescription": "A reverse engineering toolkit for deobfuscating JavaScript from bet365.com using AST manipulation and mitmproxy interception",
+  "theme": "aspen",
+  "primaryColor": "#0c0c0c",
+  "lightColor": null,
+  "darkColor": null,
+  "navigation": {
+    "groups": [
+      {
+        "group": "Getting Started",
+        "pages": [
+          "introduction",
+          "quickstart",
+          "installation"
+        ]
+      },
+      {
+        "group": "Core Concepts",
+        "pages": [
+          "concepts/deobfuscation",
+          "concepts/ast-manipulation",
+          "concepts/mitmproxy-integration",
+          "concepts/obfuscated-code-rotation"
+        ]
+      },
+      {
+        "group": "Guides",
+        "pages": [
+          "guides/setup-environment",
+          "guides/intercepting-requests",
+          "guides/deobfuscation-workflow",
+          "guides/development-workflow"
+        ]
+      },
+      {
+        "group": "Reference",
+        "pages": [
+          "reference/transform-scripts",
+          "reference/global-state",
+          "reference/tape-system",
+          "reference/testing"
+        ]
+      },
+      {
+        "group": "Advanced",
+        "pages": [
+          "advanced/debugging",
+          "advanced/custom-transforms",
+          "advanced/troubleshooting"
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "JavaScript deobfuscation using jscodeshift AST transforms",
+    "mitmproxy integration for on-the-fly code replacement",
+    "Multi-stage transformation pipeline with 11+ refactor scripts",
+    "Global state tracking and debugging utilities",
+    "Automated testing with Jest",
+    "Support for obfuscated code rotation and versioning"
+  ],
+  "publicApiSurface": [
+    "refactor-obfuscated-code-jscodeshift.js - Main deobfuscation entry point",
+    "ChainedTransformer - Orchestrates multi-stage AST transformations",
+    "pre-transform-code.js - State tracking and logging utilities",
+    "post-transform-code.js - Final code injection",
+    "download-payload.py - mitmproxy addon for intercepting bet365 requests",
+    "JavascriptExtractor - Main mitmproxy class for request/response manipulation"
+  ]
+}
