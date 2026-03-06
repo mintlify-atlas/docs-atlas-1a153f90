@@ -74,23 +74,29 @@ The recommendation is to create a new Chrome profile specifically for mitmproxy 
   
   <Tab title="Linux">
     ```bash
-    # TODO: Linux command coming soon
-    # Should be similar to macOS with adjusted Chrome executable path
+    google-chrome \
+      --proxy-server=http://localhost:8080 \
+      --enable-logging \
+      --v=1 \
+      --user-data-dir=$(pwd)/chrome-profile &
     ```
     
     <Note>
-    Typically uses `google-chrome` or `chromium-browser` instead of `open -a "Google Chrome"`
+    Use `chromium-browser` if you have Chromium instead of Google Chrome. The `&` runs Chrome in the background.
     </Note>
   </Tab>
   
   <Tab title="Windows">
-    ```bash
-    # TODO: Windows command coming soon
-    # Will use Chrome.exe with similar flags
+    ```powershell
+    & "C:\Program Files\Google\Chrome\Application\chrome.exe" `
+      --proxy-server=http://localhost:8080 `
+      --enable-logging `
+      --v=1 `
+      --user-data-dir=$pwd\chrome-profile
     ```
     
     <Note>
-    Path is typically `"C:\Program Files\Google\Chrome\Application\chrome.exe"`
+    Run this in PowerShell. Adjust the Chrome path if installed in a different location.
     </Note>
   </Tab>
 </Tabs>

@@ -55,16 +55,20 @@ This tool is for educational and research purposes only. Use responsibly and in 
 
     **For Linux:**
     ```bash
-    # TODO: Linux command to be added
-    google-chrome --proxy-server=http://localhost:8080 \
+    google-chrome \
+      --proxy-server=http://localhost:8080 \
       --enable-logging \
       --v=1 \
-      --user-data-dir=$(pwd)/chrome-profile
+      --user-data-dir=$(pwd)/chrome-profile &
     ```
 
     **For Windows:**
     ```powershell
-    # TODO: Windows command to be added
+    & "C:\Program Files\Google\Chrome\Application\chrome.exe" `
+      --proxy-server=http://localhost:8080 `
+      --enable-logging `
+      --v=1 `
+      --user-data-dir=$pwd\chrome-profile
     ```
 
     <Note>
