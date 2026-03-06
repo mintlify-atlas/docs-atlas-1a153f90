@@ -1,0 +1,288 @@
+---
+title: "Transform Scripts"
+description: "AST transformation pipeline for deobfuscating bet365 JavaScript code"
+---
+
+## Overview
+
+The transform scripts use [jscodeshift](https://github.com/facebook/jscodeshift) to perform Abstract Syntax Tree (AST) transformations on obfuscated JavaScript code. The transformation pipeline consists of 11 sequential transforms that progressively deobfuscate and refactor the code.
+
+## Transform Pipeline
+
+All transforms are chained together in `refactor-obfuscated-code-jscodeshift-chained.js` and executed sequentially:
+
+```javascript
+ast = new Void0Transformer(0, ast, output, outputBaseName).transform();
+ast = new UnaryExpressionTransformer(1, ast, output, outputBaseName).transform();
+ast = new RefactorVariableTransformer(2, ast, output, outputBaseName).transform();
+ast = new VariableReplacementTransformer(3, ast, output, outputBaseName).transform();
+ast = new ParameterRefactorTransformer(4, ast, output, outputBaseName).transform();
+ast = new FunctionRefactorTransformer(5, ast, output, outputBaseName).transform();
+ast = new RemoveKeywordsTransformer(6, ast, output, outputBaseName).transform();
+ast = new BracketToDotNotationTransformer(7, ast, output, outputBaseName).transform();
+ast = new RemovedUnusedParametersTransformer(8, ast, output, outputBaseName).transform();
+ast = new RemovedClosestTransformer(9, ast, output, outputBaseName).transform();
+ast = new RemoveStaleIdentifierTransformer(10, ast, output, outputBaseName).transform();
+```
+
+## Base Transformer Class
+
+All transformers extend the `AstTransformer` base class:
+
+```javascript mitmproxy/src/javascript/refactor-obfuscated-code-jscodeshift-common.js
+class AstTransformer {
+    constructor(stepNumber, jscodeshiftAst, output, outputBaseName) {
+        this.stepNumber = stepNumber;
+        this.jscodeshiftAst = jscodeshiftAst;
+        this.output = output;
+        this.outputBaseName = outputBaseName;
+    }
+
+    performTransform() {
+        throw new Error("implement");
+    }
+
+    transform() {
+        this.performTransform();
+        if (this.output) {
+            this.outputToFile();
+        }
+        return this.jscodeshiftAst;
+    }
+}
+```
+
+<ParamField path="stepNumber" type="number" required>
+  The sequential step number in the transformation pipeline
+</ParamField>
+
+<ParamField path="jscodeshiftAst" type="Collection" required>
+  The jscodeshift AST collection to transform
+</ParamField>
+
+<ParamField path="output" type="boolean" required>
+  Whether to write intermediate output files for debugging
+</ParamField>
+
+<ParamField path="outputBaseName" type="string">
+  Base name for output files (defaults to `deobfuscated-output`)
+</ParamField>
+
+## Transform Stages
+
+<Accordion title="0. Void0Transformer" icon="0">
+  Converts `void 0` expressions to `undefined` literals.
+
+  **Location:** `mitmproxy/src/javascript/refactor-obfuscated-code-jscodeshift-0.js:10`
+
+  ```javascript
+  // Before
+  var a = void 0;
+  
+  // After
+  var a = undefined;
+  ```
+
+  **Implementation:**
+  ```javascript
+  this.jscodeshiftAst.find(j.UnaryExpression, {operator: 'void', argument: {value: 0}})
+      .replaceWith(path => j.identifier('undefined'));
+  ```
+</Accordion>
+
+<Accordion title="1. UnaryExpressionTransformer" icon="1">
+  Simplifies unary expressions like `!0` and `!1` to boolean literals.
+
+  **Location:** `mitmproxy/src/javascript/refactor-obfuscated-code-jscodeshift-1.js:13`
+
+  ```javascript
+  // Before
+  var flag = !0;
+  var disabled = !1;
+  
+  // After
+  var flag = true;
+  var disabled = false;
+  ```
+
+  **Operators:**
+  - `!0` → `true`
+  - `!1` → `false`
+</Accordion>
+
+<Accordion title="2. RefactorVariableTransformer" icon="2">
+  Renames obfuscated variable names to meaningful identifiers based on a 288-entry mapping.
+
+  **Location:** `mitmproxy/src/javascript/refactor-obfuscated-code-jscodeshift-2.js:296`
+
+  **Key variable mappings:**
+  - `_0x588211` → `globalState`
+  - `_0x478891` → `tape`
+  - `_0x4951e9` → `functions`
+  - `_0x38dc1b` → `modules`
+  - `_0xfe71f0` → `globalStateWriteIndex`
+  - `_0x551c19` → `globalStateReadIndex1`
+  - `_0x20e93a` → `globalStateReadIndex2`
+
+  ```javascript
+  // Before
+  var _0x588211 = [];
+  
+  // After
+  var globalState = [];
+  ```
+</Accordion>
+
+<Accordion title="3. VariableReplacementTransformer" icon="3">
+  Replaces and removes redundant variable declarations.
+
+  **Location:** `mitmproxy/src/javascript/refactor-obfuscated-code-jscodeshift-3.js:13`
+
+  **Replacements:**
+  - `_0x49b7bf` → `globalStateContextValues`
+  - `_0x173146` → `window`
+
+  Also removes self-assignments like `x = x`.
+</Accordion>
+
+<Accordion title="4. ParameterRefactorTransformer" icon="4">
+  Renames function parameters to meaningful names, with scope-aware renaming.
+
+  **Location:** `mitmproxy/src/javascript/refactor-obfuscated-code-jscodeshift-4.js:45`
+
+  **Key parameter mappings:**
+  - `_0x343255` → `tapeBase64`
+  - `_0x58916a` → `base64Tape`
+  - `_0x2a2310` → `globalStateContexts`
+  - `_0x2461da` → `['keywordArray', 'keywordArray', 'index']` (scope-specific)
+
+  Supports scope-aware renaming where the same obfuscated parameter name can be renamed differently based on the function scope.
+</Accordion>
+
+<Accordion title="5. FunctionRefactorTransformer" icon="5">
+  Renames obfuscated function names to descriptive identifiers.
+
+  **Location:** `mitmproxy/src/javascript/refactor-obfuscated-code-jscodeshift-5.js:19`
+
+  **Function mappings:**
+  - `_0x21f1e2` → `getModule`
+  - `_0x2facc3` → `bootstrapModule`
+  - `_0x50286d` → `initialiseState`
+  - `_0x68e20a` → `executeFunctionAtExecutionIndex`
+  - `_0x4fdfce` → `executeFunction`
+  - `_0x50ee92` → `base64ToBytes`
+  - `_0x5953e4` → `createPaddedBinaryString`
+</Accordion>
+
+<Accordion title="6. RemoveKeywordsTransformer" icon="6">
+  Removes keyword array lookup operations that are no longer needed after deobfuscation.
+
+  **Location:** `mitmproxy/src/javascript/refactor-obfuscated-code-jscodeshift-6.js`
+
+  This transform cleans up artifact references to the obfuscated keyword lookup system.
+</Accordion>
+
+<Accordion title="7. BracketToDotNotationTransformer" icon="7">
+  Converts bracket notation to dot notation for common property access.
+
+  **Location:** `mitmproxy/src/javascript/refactor-obfuscated-code-jscodeshift-7.js:12`
+
+  ```javascript
+  // Before
+  array['push'](item);
+  obj['length'];
+  
+  // After
+  array.push(item);
+  obj.length;
+  ```
+
+  **Converted properties:**
+  `push`, `shift`, `code`, `length`, `call`, `exports`, `charCodeAt`, `fromCharCode`, `toString`, `charAt`, `substr`, `indexOf`, `pow`, `pop`, `apply`, `slice`, `from`, `repeat`, `bind`, `prototype`, and more.
+</Accordion>
+
+<Accordion title="8. RemovedUnusedParametersTransformer" icon="8">
+  Removes unused function parameters identified during analysis.
+
+  **Location:** `mitmproxy/src/javascript/refactor-obfuscated-code-jscodeshift-8.js`
+
+  Cleans up parameters marked as `unused` in the refactoring process.
+</Accordion>
+
+<Accordion title="9. RemovedClosestTransformer" icon="9">
+  Removes unnecessary closest selector patterns or wrapper functions.
+
+  **Location:** `mitmproxy/src/javascript/refactor-obfuscated-code-jscodeshift-9.js`
+</Accordion>
+
+<Accordion title="10. RemoveStaleIdentifierTransformer" icon="10">
+  Final cleanup pass to remove any remaining stale or unused identifiers.
+
+  **Location:** `mitmproxy/src/javascript/refactor-obfuscated-code-jscodeshift-10.js`
+</Accordion>
+
+## Usage
+
+### Running the Transform Pipeline
+
+```bash
+node mitmproxy/src/javascript/refactor-obfuscated-code-jscodeshift.js \
+  mitmproxy/src/javascript/obfuscated-original.js \
+  mitmproxy/src/javascript/deobfuscated-output.js
+```
+
+<ParamField path="input" type="string" required>
+  Path to the obfuscated JavaScript file
+</ParamField>
+
+<ParamField path="output" type="string" required>
+  Path where deobfuscated output will be written
+</ParamField>
+
+<ParamField path="outputIntermediateSteps" type="boolean" default="true">
+  Whether to output intermediate files after each transform step
+</ParamField>
+
+### Development Workflow
+
+For continuous development with automatic recompilation:
+
+```bash
+watchexec -e js "touch mitmproxy/src/python/download-payload.py && \
+node mitmproxy/src/javascript/refactor-obfuscated-code-jscodeshift.js \
+mitmproxy/src/javascript/obfuscated-original.js \
+mitmproxy/src/javascript/deobfuscated-output.js && \
+node mitmproxy/src/javascript/pre-transform-code.js"
+```
+
+This watches for changes in any `.js` files and automatically reruns the transformation pipeline.
+
+## Output Files
+
+When `outputIntermediateSteps` is enabled, each transformer generates a separate output file:
+
+- `deobfuscated-output-0.js` - After Void0Transformer
+- `deobfuscated-output-1.js` - After UnaryExpressionTransformer
+- `deobfuscated-output-2.js` - After RefactorVariableTransformer
+- ... and so on through step 10
+
+<Note>
+  Intermediate output files are useful for debugging transformation issues. You can inspect the AST state at each stage to identify where unexpected transformations occur.
+</Note>
+
+## AST Visualization
+
+For developing new transforms or debugging issues, use [AST Explorer](https://astexplorer.net/) to visualize and test transformations interactively.
+
+## Code Generation
+
+The final AST is converted back to JavaScript using:
+
+1. **jscodeshift** - Converts the AST collection to source code
+2. **esprima** - Parses the source into a standard ESTree AST
+3. **escodegen** - Generates formatted JavaScript code
+
+```javascript
+const ast = esprima.parseScript(transformedJscodeshiftAst.toSource());
+const refactoredJsCode = escodegen.generate(ast);
+```

@@ -1,0 +1,393 @@
+---
+title: "Testing"
+description: "Test infrastructure and practices for the bet365-re-js deobfuscation pipeline"
+---
+
+## Overview
+
+The project uses [Jest](https://jestjs.io/) as its testing framework to validate AST transformations. Each transformer in the deobfuscation pipeline has corresponding unit tests.
+
+## Jest Configuration
+
+The project uses a minimal Jest configuration:
+
+```javascript jest.config.js
+module.exports = {
+    transform: {
+        '^.+\\.jsx?$': 'babel-jest',
+    },
+    testEnvironment: 'node',
+    clearMocks: true,
+    collectCoverage: true,
+    coverageDirectory: "coverage",
+    coverageProvider: "v8"
+};
+```
+
+<ParamField path="transform" type="object">
+  Uses `babel-jest` to transpile ES6+ syntax in test files and source code
+</ParamField>
+
+<ParamField path="testEnvironment" type="string" default="node">
+  Runs tests in a Node.js environment (not browser/jsdom)
+</ParamField>
+
+<ParamField path="clearMocks" type="boolean" default="true">
+  Automatically clears mock calls between tests
+</ParamField>
+
+<ParamField path="collectCoverage" type="boolean" default="true">
+  Generates code coverage reports during test runs
+</ParamField>
+
+<ParamField path="coverageProvider" type="string" default="v8">
+  Uses V8's built-in coverage instrumentation for better performance
+</ParamField>
+
+## Test File Structure
+
+Transformer tests follow the naming pattern: `refactor-obfuscated-code-jscodeshift-{N}.test.js`
+
+### Example Test: Void0Transformer
+
+```javascript mitmproxy/src/javascript/refactor-obfuscated-code-jscodeshift-0.test.js
+import {verifyFileExists} from "./refactor-obfuscated-code-jscodeshift-test-util.js";
+import j from "jscodeshift";
+import {v4 as uuidv4} from "uuid";
+import {Void0Transformer} from "./refactor-obfuscated-code-jscodeshift-0";
+
+const ast = j("var a = void 0;");
+
+describe("Void0Transformer", () => {
+    test("transform", () => {
+        const transformer = createTransformer();
+        transformer.transform();
+
+        verifyFileExists(transformer.outputBaseName, 0, "var a = undefined;");
+    });
+});
+
+function createTransformer() {
+    return new Void0Transformer(0, ast, true, uuidv4());
+}
+```
+
+## Test Utilities
+
+### File Verification Utility
+
+The `verifyFileExists` utility is used across all transformer tests:
+
+```javascript
+import {verifyFileExists} from "./refactor-obfuscated-code-jscodeshift-test-util.js";
+```
+
+<ParamField path="outputBaseName" type="string" required>
+  Base name of the output file (typically a UUID)
+</ParamField>
+
+<ParamField path="stepNumber" type="number" required>
+  The transformer step number (0-10)
+</ParamField>
+
+<ParamField path="expectedOutput" type="string" required>
+  The expected transformed JavaScript code
+</ParamField>
+
+**Usage pattern:**
+```javascript
+verifyFileExists(transformer.outputBaseName, 0, "var a = undefined;");
+```
+
+This asserts that:
+1. The output file `{outputBaseName}-0.js` exists
+2. Its contents match the expected output exactly
+
+## Test Structure Pattern
+
+All transformer tests follow a consistent structure:
+
+<Accordion title="1. Import Dependencies" icon="1">
+  ```javascript
+  import j from "jscodeshift";
+  import {v4 as uuidv4} from "uuid";
+  import {TransformerClass} from "./refactor-obfuscated-code-jscodeshift-N";
+  import {verifyFileExists} from "./refactor-obfuscated-code-jscodeshift-test-util.js";
+  ```
+</Accordion>
+
+<Accordion title="2. Create Test AST" icon="2">
+  ```javascript
+  const ast = j("input JavaScript code");
+  ```
+  
+  Creates a jscodeshift AST collection from test input code.
+</Accordion>
+
+<Accordion title="3. Describe Test Suite" icon="3">
+  ```javascript
+  describe("TransformerClass", () => {
+      test("transform", () => {
+          // test implementation
+      });
+  });
+  ```
+</Accordion>
+
+<Accordion title="4. Create Transformer Instance" icon="4">
+  ```javascript
+  function createTransformer() {
+      return new TransformerClass(
+          stepNumber,
+          ast,
+          true,           // output to file
+          uuidv4()        // unique output basename
+      );
+  }
+  ```
+  
+  Uses UUID to ensure test output files don't conflict.
+</Accordion>
+
+<Accordion title="5. Execute and Verify" icon="5">
+  ```javascript
+  const transformer = createTransformer();
+  transformer.transform();
+  verifyFileExists(transformer.outputBaseName, stepNumber, expectedCode);
+  ```
+</Accordion>
+
+## Running Tests
+
+### Run All Tests
+
+```bash
+npm test
+```
+
+This executes all test files matching the pattern `**/*.test.js`.
+
+### Run Specific Test File
+
+```bash
+npm test -- refactor-obfuscated-code-jscodeshift-0.test.js
+```
+
+### Run Tests in Watch Mode
+
+```bash
+npm test -- --watch
+```
+
+Automatically reruns tests when files change.
+
+### Run with Coverage Report
+
+```bash
+npm test -- --coverage
+```
+
+Generates a detailed coverage report in the `coverage/` directory.
+
+## Coverage Reports
+
+With `collectCoverage: true`, Jest generates coverage reports in multiple formats:
+
+```bash
+coverage/
+├── lcov-report/        # HTML coverage report
+│   └── index.html     # Open in browser
+├── lcov.info          # LCOV format
+└── coverage-final.json # JSON format
+```
+
+### Viewing Coverage
+
+```bash
+open coverage/lcov-report/index.html
+```
+
+Shows:
+- Statement coverage
+- Branch coverage  
+- Function coverage
+- Line coverage
+
+## Test Examples
+
+### Testing Simple Transformations
+
+```javascript
+const ast = j("var flag = !0;");
+
+test("UnaryExpressionTransformer", () => {
+    const transformer = new UnaryExpressionTransformer(1, ast, true, uuidv4());
+    transformer.transform();
+    
+    verifyFileExists(
+        transformer.outputBaseName,
+        1,
+        "var flag = true;"
+    );
+});
+```
+
+### Testing Variable Renaming
+
+```javascript
+const ast = j("var _0x588211 = [];");
+
+test("RefactorVariableTransformer", () => {
+    const transformer = new RefactorVariableTransformer(2, ast, true, uuidv4());
+    transformer.transform();
+    
+    verifyFileExists(
+        transformer.outputBaseName,
+        2,
+        "var globalState = [];"
+    );
+});
+```
+
+### Testing Complex AST Manipulation
+
+```javascript
+const ast = j("array['push'](item);");
+
+test("BracketToDotNotationTransformer", () => {
+    const transformer = new BracketToDotNotationTransformer(7, ast, true, uuidv4());
+    transformer.transform();
+    
+    verifyFileExists(
+        transformer.outputBaseName,
+        7,
+        "array.push(item);"
+    );
+});
+```
+
+## Test Data Management
+
+### Using UUID for Test Isolation
+
+Each test generates unique output files using UUIDs:
+
+```javascript
+import {v4 as uuidv4} from "uuid";
+
+const outputBaseName = uuidv4(); // e.g., "a3f5e891-4c2b-4d87-8e3f-9b2c1a4d5e6f"
+const transformer = new Transformer(0, ast, true, outputBaseName);
+// Outputs: a3f5e891-4c2b-4d87-8e3f-9b2c1a4d5e6f-0.js
+```
+
+This prevents test interference when running in parallel.
+
+## Debugging Tests
+
+### Enable Debugger in Tests
+
+```javascript
+test("transform", () => {
+    debugger; // Breakpoint here
+    const transformer = createTransformer();
+    transformer.transform();
+});
+```
+
+Run with Node inspector:
+```bash
+node --inspect-brk node_modules/.bin/jest --runInBand
+```
+
+### Inspect Output Files
+
+Since transformers write output files during tests, you can examine them:
+
+```javascript
+const transformer = new Transformer(0, ast, true, "test-output");
+transformer.transform();
+// Check: test-output-0.js
+```
+
+### Verbose Test Output
+
+```bash
+npm test -- --verbose
+```
+
+Shows individual test names and results.
+
+## Best Practices
+
+<Note>
+  **Test Each Transformation Independently** - Each transformer has its own test file that validates only that specific transformation.
+</Note>
+
+<Accordion title="Use Minimal Test Cases">
+  Focus on the smallest code snippet that exercises the transformation:
+  
+  ```javascript
+  // Good: Minimal
+  const ast = j("void 0");
+  
+  // Avoid: Too complex
+  const ast = j("function foo() { var x = void 0; return x; }");
+  ```
+</Accordion>
+
+<Accordion title="Test Edge Cases">
+  Include tests for:
+  - Empty input
+  - Nested structures
+  - Multiple occurrences
+  - Already-transformed code (idempotency)
+</Accordion>
+
+<Accordion title="Verify File Output">
+  Always use `verifyFileExists` to ensure:
+  1. Transform executed successfully
+  2. Output file was created
+  3. Output matches expectations exactly
+</Accordion>
+
+## Integration Testing
+
+While unit tests cover individual transformers, integration testing uses the full pipeline:
+
+```bash
+node mitmproxy/src/javascript/refactor-obfuscated-code-jscodeshift.js \
+  test-input.js \
+  test-output.js
+```
+
+Compare `test-output.js` with expected deobfuscated code.
+
+## Continuous Integration
+
+From README.md:10-13:
+
+<Note>
+  A CI/CD pipeline is planned to:
+  - Detect when bet365 updates their obfuscated code
+  - Run the full test suite
+  - Ensure deobfuscation continues to work
+  - Maintain functional backup scripts
+</Note>
+
+## Test Coverage Goals
+
+| Component | Target Coverage |
+|-----------|----------------|
+| Transformers | 100% |
+| Utilities | 90%+ |
+| Integration | Key workflows |
+
+<Note>
+  Coverage reports are generated automatically on every test run with the current configuration.
+</Note>
+
+## Related Resources
+
+- [Jest Documentation](https://jestjs.io/docs/getting-started)
+- [jscodeshift Testing](https://github.com/facebook/jscodeshift#unit-testing)
+- [AST Explorer](https://astexplorer.net/) for developing test cases

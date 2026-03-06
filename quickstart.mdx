@@ -1,80 +1,323 @@
 ---
-title: "Quickstart"
-description: "Start building awesome documentation in minutes"
+title: Quickstart
+description: Get up and running quickly with bet365-re-js to intercept and deobfuscate JavaScript
 ---
 
-## Get started in three steps
+# Quickstart Guide
 
-Get your documentation site running locally and make your first customization.
-
-### Step 1: Set up your local environment
-
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
-    
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
-    
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
-
-### Step 2: Deploy your changes
-
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
-    
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
-
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
-
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
-
-### Step 3: Go live
-
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
-
-## Next steps
-
-Now that you have your docs running, explore these key features:
-
-<CardGroup cols={2}>
-
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
-
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
-
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
-
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
-
-</CardGroup>
+This guide will help you start intercepting and deobfuscating bet365.com's JavaScript in minutes.
 
 <Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
+Make sure you've completed the [Installation](/installation) steps before proceeding.
 </Note>
+
+## Overview
+
+The workflow consists of three main steps:
+
+1. Start mitmproxy to intercept traffic
+2. Launch a browser configured to use the proxy
+3. Navigate to bet365.com and view deobfuscated output
+
+## Step 1: Start mitmproxy
+
+Start the mitmproxy server with the custom Python addon:
+
+```bash
+./mitmproxy.sh
+```
+
+This script runs:
+```bash
+mitmproxy -s mitmproxy/src/python/main/download-payload.py
+```
+
+<Accordion title="What does the Python addon do?">
+The `download-payload.py` addon:
+- Filters requests to the `/Api/1/Blob` endpoint
+- Detects obfuscated JavaScript by looking for the pattern `(function(){ var _0x123a=`
+- Saves received obfuscated code to the `output/` directory
+- Runs `refactor-obfuscated-code-jscodeshift.js` to deobfuscate the code
+- Replaces the obfuscated response with deobfuscated code
+- Wraps the output with pre-transform and post-transform code
+</Accordion>
+
+<Note>
+mitmproxy will start listening on `http://localhost:8080` by default. Keep this terminal window open while intercepting traffic.
+</Note>
+
+## Step 2: Launch Browser with Proxy
+
+You need to launch a browser configured to route traffic through mitmproxy.
+
+<Warning>
+**Use a Separate Chrome Profile**
+
+The recommendation is to create a new Chrome profile specifically for mitmproxy request/response interception. The `obfuscated-code-logger.js` might add significant noise to console debugging logs in the future.
+</Warning>
+
+<Tabs>
+  <Tab title="macOS">
+    ```bash
+    open -a "Google Chrome" --args \
+      --proxy-server=http://localhost:8080 \
+      --enable-logging \
+      --v=1 \
+      --user-data-dir=$(pwd)/chrome-profile
+    ```
+    
+    This command:
+    - Opens Chrome with a custom profile in `./chrome-profile`
+    - Routes all traffic through mitmproxy on port 8080
+    - Enables verbose logging (useful for debugging)
+  </Tab>
+  
+  <Tab title="Linux">
+    ```bash
+    # TODO: Linux command coming soon
+    # Should be similar to macOS with adjusted Chrome executable path
+    ```
+    
+    <Note>
+    Typically uses `google-chrome` or `chromium-browser` instead of `open -a "Google Chrome"`
+    </Note>
+  </Tab>
+  
+  <Tab title="Windows">
+    ```bash
+    # TODO: Windows command coming soon
+    # Will use Chrome.exe with similar flags
+    ```
+    
+    <Note>
+    Path is typically `"C:\Program Files\Google\Chrome\Application\chrome.exe"`
+    </Note>
+  </Tab>
+</Tabs>
+
+### Browser Flags Explained
+
+| Flag | Purpose |
+|------|--------|
+| `--proxy-server=http://localhost:8080` | Routes all traffic through mitmproxy |
+| `--enable-logging` | Enables Chrome's debug logging |
+| `--v=1` | Sets verbose logging level |
+| `--user-data-dir=$(pwd)/chrome-profile` | Uses separate Chrome profile to avoid conflicts |
+
+## Step 3: Accept mitmproxy Certificate
+
+On first launch, you need to install mitmproxy's SSL certificate:
+
+<Steps>
+  <Step title="Navigate to mitm.it">
+    In the proxy-configured browser, go to [http://mitm.it](http://mitm.it)
+  </Step>
+  
+  <Step title="Download Certificate">
+    Click on your operating system (macOS, Linux, Windows) to download the certificate
+  </Step>
+  
+  <Step title="Install Certificate">
+    Follow the platform-specific instructions to trust the mitmproxy certificate authority
+  </Step>
+</Steps>
+
+<Warning>
+Without installing the certificate, you'll see SSL certificate errors when visiting HTTPS sites.
+</Warning>
+
+## Step 4: Visit bet365.com
+
+Navigate to [https://bet365.com](https://bet365.com) in your proxy-configured browser.
+
+As the page loads:
+- mitmproxy intercepts requests to `/Api/1/Blob`
+- Obfuscated JavaScript is detected and saved
+- The deobfuscation process runs automatically
+- Deobfuscated code replaces the obfuscated version
+- Your browser receives and executes the deobfuscated code
+
+## Step 5: View Output Files
+
+All intercepted files are saved in the `output/` directory:
+
+```bash
+ls -lh output/
+```
+
+You'll see files with naming pattern:
+```
+<timestamp>-<type>-<index>.<extension>
+```
+
+**File types:**
+- `*-received-*.js` - Original obfuscated JavaScript from bet365
+- `*-deobfuscated-*.js` - Deobfuscated output (intermediate step)
+- `*-sent-*.js` - Final code sent to browser (includes pre/post transforms)
+
+<CodeGroup>
+```bash Example Output
+1772775620.073918-received-24.js    # Obfuscated original
+1772775620.073918-deobfuscated-24.js # After transformations
+1772775620.073918-sent-24.js        # Final beautified code
+```
+</CodeGroup>
+
+## Viewing Console Output
+
+If you started Chrome with `--enable-logging --v=1`, console output is logged to a file:
+
+```bash
+tail -f chrome-profile/chrome_debug.log
+```
+
+To filter only JSON output from the deobfuscated code:
+
+```bash
+tail -f chrome-profile/chrome_debug.log | \
+  sed -En "s/.*inside.*\\]: (.*)\", source:  \(3\)/\1/p"
+```
+
+## Development Workflow
+
+For active development on the deobfuscation transformations, use this workflow:
+
+<Steps>
+  <Step title="Place obfuscated code">
+    Put obfuscated JavaScript in:
+    ```
+    mitmproxy/src/javascript/obfuscated-original.js
+    ```
+  </Step>
+  
+  <Step title="Watch for changes">
+    Use `watchexec` to automatically recompile on changes:
+    ```bash
+    watchexec -e js "touch mitmproxy/src/python/download-payload.py && \
+      node mitmproxy/src/javascript/refactor-obfuscated-code-jscodeshift.js \
+      mitmproxy/src/javascript/obfuscated-original.js \
+      mitmproxy/src/javascript/deobfuscated-output.js && \
+      node mitmproxy/src/javascript/pre-transform-code.js"
+    ```
+  </Step>
+  
+  <Step title="Edit transformations">
+    Modify any `refactor-obfuscated-code-jscodeshift-*.js` file and see results automatically
+  </Step>
+</Steps>
+
+<Note>
+This watches all `*.js` files (except `obfuscated-original.js` and `deobfuscated.js`) and recompiles the deobfuscation transform on changes.
+</Note>
+
+## Useful Tools
+
+<CardGroup cols={2}>
+  <Card title="AST Explorer" icon="code" href="https://astexplorer.net/">
+    Essential for manipulating JavaScript AST. Visualize and test transformations interactively.
+  </Card>
+  
+  <Card title="Unminify" icon="expand" href="https://unminify.com/">
+    Formats comma operators well, which are heavily used in bet365's obfuscated code.
+  </Card>
+  
+  <Card title="Clear Cache Extension" icon="trash">
+    Useful Chrome extension for clearing cache from toolbar or with keyboard shortcuts.
+  </Card>
+</CardGroup>
+
+## Understanding the Deobfuscation Process
+
+The deobfuscation applies 11 transformation passes (numbered 0-10):
+
+<Steps>
+  <Step title="Parse obfuscated code">
+    `refactor-obfuscated-code-jscodeshift.js` reads the obfuscated file
+  </Step>
+  
+  <Step title="Apply transformations">
+    Each transformation file (0.js through 10.js) modifies the AST:
+    - Simplifying expressions
+    - Inlining variables
+    - Resolving array access
+    - Removing dead code
+  </Step>
+  
+  <Step title="Generate code">
+    Uses `escodegen` to generate readable JavaScript from the transformed AST
+  </Step>
+  
+  <Step title="Wrap with pre/post transforms">
+    Adds setup code (pre-transform) and cleanup code (post-transform)
+  </Step>
+  
+  <Step title="Beautify output">
+    Uses `jsbeautifier` to format the final code
+  </Step>
+</Steps>
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="mitmproxy not intercepting traffic">
+    - Verify mitmproxy is running: check the terminal for "Proxy server listening"
+    - Confirm browser is using proxy: visit [http://mitm.it](http://mitm.it) - if it loads, proxy is working
+    - Check firewall settings: ensure localhost:8080 is allowed
+  </Accordion>
+  
+  <Accordion title="SSL certificate errors">
+    - Install mitmproxy certificate from [http://mitm.it](http://mitm.it)
+    - On macOS: Add to Keychain and set to "Always Trust"
+    - On Linux: Add to system certificate store
+    - Restart browser after installing certificate
+  </Accordion>
+  
+  <Accordion title="No output files generated">
+    - Check that you're visiting bet365.com (not a different domain)
+    - Verify the filter in `download-payload.py` matches the endpoint
+    - Look for errors in the mitmproxy terminal
+    - Ensure the `output/` directory exists and is writable
+  </Accordion>
+  
+  <Accordion title="Deobfuscation fails">
+    bet365 frequently rotates their obfuscated code. The current transformations may not work with the latest version.
+    
+    - Check the `obfuscated/` directory for similar historical versions
+    - The CI/CD pipeline tracks when bet365 updates their code
+    - You may need to adjust transformation rules for new obfuscation patterns
+  </Accordion>
+  
+  <Accordion title="Chrome profile conflicts">
+    If you see "Profile in use" errors:
+    ```bash
+    rm -rf chrome-profile/SingletonLock
+    ```
+    
+    Or use a different profile directory:
+    ```bash
+    --user-data-dir=$(pwd)/chrome-profile-2
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Next Steps
+
+Now that you have the basics working, explore:
+
+<CardGroup cols={2}>
+  <Card title="Deobfuscation Process" icon="diagram-project" href="/concepts/deobfuscation">
+    Learn how the deobfuscation pipeline works in detail
+  </Card>
+  
+  <Card title="Transform Scripts" icon="wand-magic-sparkles" href="/reference/transform-scripts">
+    Understand each AST transformation step
+  </Card>
+  
+  <Card title="AST Manipulation" icon="code-branch" href="/concepts/ast-manipulation">
+    Study the AST manipulation techniques
+  </Card>
+  
+  <Card title="Development Workflow" icon="code-pull-request" href="/guides/development-workflow">
+    Learn the complete development workflow
+  </Card>
+</CardGroup>

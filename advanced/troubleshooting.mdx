@@ -1,0 +1,602 @@
+---
+title: 'Troubleshooting'
+description: 'Common issues and solutions for bet365-re-js'
+icon: 'wrench'
+---
+
+This guide covers common issues you may encounter and their solutions.
+
+## Installation Issues
+
+### Node.js Version Mismatch
+
+<Accordion title="Problem: Node.js version incompatible">
+**Symptom:** Errors when running npm install or executing scripts.
+
+**Solution:** Use the correct Node.js version specified in `.nvmrc`:
+
+```bash
+nvm install $(cat .nvmrc) && nvm use
+```
+
+The project requires Node.js LTS (v22.13.0 at time of writing).
+</Accordion>
+
+### Python Dependencies Failed
+
+<Accordion title="Problem: pip install fails">
+**Symptom:** Error installing mitmproxy or other Python dependencies.
+
+**Solution:** Create a fresh conda environment:
+
+```bash
+source new-conda-environment.sh
+```
+
+If you skipped creating a new environment:
+
+```bash
+./python-dependencies.sh
+```
+
+**Requirements:**
+- miniforge/miniconda installed
+- Python 3.12
+</Accordion>
+
+### npm Update Required
+
+<Accordion title="Problem: Outdated npm version">
+**Symptom:** Package installation warnings or errors.
+
+**Solution:** Update npm globally:
+
+```bash
+npm update -g npm
+```
+
+Then reinstall dependencies:
+
+```bash
+rm -rf node_modules package-lock.json
+npm install
+```
+</Accordion>
+
+## mitmproxy Issues
+
+### mitmproxy Not Starting
+
+<Accordion title="Problem: mitmproxy fails to start">
+**Symptom:** Error when running `./mitmproxy.sh`.
+
+**Solutions:**
+
+1. Verify mitmproxy is installed:
+```bash
+which mitmproxy
+```
+
+2. Check Python environment is activated:
+```bash
+conda env list
+```
+
+3. Ensure port 8080 is not in use:
+```bash
+lsof -i :8080
+```
+
+4. Run mitmproxy with verbose logging:
+```bash
+mitmproxy -s mitmproxy/src/python/main/download-payload.py -v
+```
+</Accordion>
+
+### Browser Not Using Proxy
+
+<Accordion title="Problem: Browser not routing through mitmproxy">
+**Symptom:** No traffic visible in mitmproxy, obfuscated code not intercepted.
+
+**Solutions:**
+
+**macOS:**
+```bash
+open -a "Google Chrome" --args \
+  --proxy-server=http://localhost:8080 \
+  --user-data-dir=$(pwd)/chrome-profile
+```
+
+**Verify proxy is working:**
+- Navigate to any HTTPS site
+- You should see a certificate warning (first time)
+- mitmproxy should show requests in the console
+
+**Common mistakes:**
+- Using existing Chrome instance (close all Chrome windows first)
+- Not specifying `--user-data-dir` (Chrome won't use proxy without it)
+- Firewall blocking localhost:8080
+</Accordion>
+
+### Certificate Errors
+
+<Accordion title="Problem: SSL certificate errors in browser">
+**Symptom:** Browser shows security warnings, can't access HTTPS sites.
+
+**Solution:** Install mitmproxy's certificate:
+
+1. Start mitmproxy
+2. Navigate to `http://mitm.it`
+3. Download and install the certificate for your platform
+4. Restart the browser
+
+For Chrome, you may need to explicitly trust the certificate in system settings.
+</Accordion>
+
+## Code Interception Issues
+
+### Obfuscated Code Not Captured
+
+<Accordion title="Problem: No files generated in /output directory">
+**Symptom:** Output directory empty or missing expected JavaScript files.
+
+**Diagnostics:**
+
+1. Check mitmproxy is intercepting requests:
+```bash
+# In mitmproxy console, you should see requests to /Api/1/Blob
+```
+
+2. Verify the filter is working:
+```python
+# In download-payload.py
+self.filter = flowfilter.parse("~u '/Api/1/Blob'")
+```
+
+3. Check file detection logic:
+```python
+# The obfuscated code should start with:
+obfuscated_start_string = "(function(){ var _0x123a="
+```
+
+**Solutions:**
+
+- bet365 may have changed their URL structure - update the filter
+- Obfuscated code signature may have changed - update `obfuscated_start_string`
+- Clear browser cache and reload
+</Accordion>
+
+### Wrong Code Version Intercepted
+
+<Accordion title="Problem: Different obfuscated code than expected">
+**Symptom:** The intercepted code doesn't match known patterns.
+
+**Explanation:** bet365 rotates obfuscated code based on:
+- Location (IP address)
+- Time (periodic rotation)
+- User agent
+- Random distribution
+
+**Solution:**
+
+1. Save the new version:
+```bash
+python mitmproxy/src/python/save_obfuscated_code.py
+```
+
+2. Update your transforms to handle the new patterns:
+```bash
+# Compare with previous versions
+diff mitmproxy/src/javascript/obfuscated/*.js
+```
+
+3. All obfuscated versions are tracked in:
+```
+mitmproxy/src/javascript/obfuscated/
+```
+</Accordion>
+
+## Deobfuscation Issues
+
+### Transform Errors
+
+<Accordion title="Problem: refactor-obfuscated-code-jscodeshift.js crashes">
+**Symptom:** Node.js errors during transformation.
+
+**Common Causes:**
+
+1. **Syntax Error in Input:**
+```bash
+# Validate input file
+node --check input.js
+```
+
+2. **Transform Bug:**
+```bash
+# Enable intermediate output to find which transform fails
+node mitmproxy/src/javascript/refactor-obfuscated-code-jscodeshift.js \
+  input.js output.js true
+
+# Check deobfuscated-output-0.js, -1.js, -2.js, etc.
+```
+
+3. **Memory Issues:**
+```bash
+# Increase Node.js heap size
+node --max-old-space-size=4096 \
+  mitmproxy/src/javascript/refactor-obfuscated-code-jscodeshift.js \
+  input.js output.js
+```
+</Accordion>
+
+### Invalid JavaScript Output
+
+<Accordion title="Problem: Deobfuscated code is not valid JavaScript">
+**Symptom:** Browser errors, or `node --check` fails.
+
+**Diagnostics:**
+
+1. Validate each transform step:
+```bash
+for file in deobfuscated-output-*.js; do
+    echo "Checking $file"
+    node --check "$file" || echo "FAILED: $file"
+done
+```
+
+2. Identify the problematic transform:
+```bash
+# The last valid file shows which transform broke the code
+```
+
+**Solutions:**
+
+- Review the failing transform's logic
+- Check if it handles all edge cases
+- Use AST Explorer to verify replacement patterns
+- Add additional guards to prevent invalid replacements
+</Accordion>
+
+### Variable Renaming Conflicts
+
+<Accordion title="Problem: Renamed variables cause conflicts">
+**Symptom:** Code runs but produces incorrect results.
+
+**Cause:** Variable name collision in `refactorVariables` mapping.
+
+**Solution:**
+
+Review the variable mapping in `refactor-obfuscated-code-jscodeshift-2.js`:
+
+```javascript
+var refactorVariables = {
+    '_0x1e16': 'keywords',
+    '_0x35ab': 'getKeywordName',
+    // Ensure no duplicates in values
+};
+```
+
+Run a check:
+```javascript
+const values = Object.values(refactorVariables);
+const duplicates = values.filter((v, i) => values.indexOf(v) !== i);
+console.log('Duplicate mappings:', duplicates);
+```
+</Accordion>
+
+## Runtime Issues
+
+### DevTools Detection
+
+<Accordion title="Problem: bet365 detects debugging">
+**Symptom:** Website behaves differently when DevTools is open.
+
+**Explanation:** bet365 detects DevTools by checking for:
+- `tapeKeywords[27269]` changes
+- Timing differences
+- Console API modifications
+
+**Workarounds:**
+
+1. Use remote debugging:
+```bash
+chrome --remote-debugging-port=9222 --user-data-dir=./chrome-profile
+```
+
+2. Monitor via log files instead:
+```bash
+chrome --enable-logging --v=1 --user-data-dir=./chrome-profile
+tail -f chrome-profile/chrome_debug.log
+```
+
+3. Disable detection code in transformed output (educational purposes only)
+</Accordion>
+
+### Webdriver Detection
+
+<Accordion title="Problem: bet365 detects automated browsers">
+**Symptom:** Site blocks access when using Selenium/Playwright.
+
+**Note:** The current implementation does not fully bypass webdriver detection.
+
+**Alternatives:**
+
+- Use mitmproxy with a real browser session
+- For data scraping, prefer WebSocket connections (more efficient)
+- Future work will focus on WebSocket reverse engineering
+
+**Important:** Even if webdriver detection is bypassed, scraping via WebSocket is faster and more reliable.
+</Accordion>
+
+### Cache Issues
+
+<Accordion title="Problem: Changes not reflected in browser">
+**Symptom:** Browser still uses old obfuscated code despite new transforms.
+
+**Solution:**
+
+1. Clear all cache:
+```bash
+rm -rf chrome-profile/Default/Cache
+rm -rf chrome-profile/Default/Code\ Cache
+```
+
+2. Use Clear Cache extension:
+- Install from Chrome Web Store
+- Bind to keyboard shortcut
+- Clear cache before each test
+
+3. Disable cache in DevTools:
+- Open DevTools
+- Network tab → Disable cache checkbox
+- (But remember this triggers detection)
+</Accordion>
+
+## Development Workflow Issues
+
+### watchexec Not Working
+
+<Accordion title="Problem: Auto-recompilation not triggering">
+**Symptom:** Changes to transforms don't trigger recompilation.
+
+**Solutions:**
+
+1. Install watchexec:
+```bash
+# macOS
+brew install watchexec
+
+# Linux
+cargo install watchexec-cli
+```
+
+2. Verify pattern matching:
+```bash
+watchexec -e js "echo 'file changed'"
+# Make a change to any .js file
+```
+
+3. Check for file system issues:
+```bash
+# macOS: Increase file watch limit
+sudo sysctl -w kern.maxfiles=65536
+sudo sysctl -w kern.maxfilesperproc=65536
+```
+</Accordion>
+
+### Output Directory Permissions
+
+<Accordion title="Problem: Cannot write to /output directory">
+**Symptom:** Permission denied errors when intercepting code.
+
+**Solution:**
+
+```bash
+# Create output directory if missing
+mkdir -p output
+
+# Fix permissions
+chmod 755 output
+
+# Verify ownership
+ls -la output/
+```
+</Accordion>
+
+## Performance Issues
+
+### Slow Transformation
+
+<Accordion title="Problem: Deobfuscation takes too long">
+**Symptom:** Browser hangs waiting for transformed code.
+
+**Optimization strategies:**
+
+1. **Disable intermediate output in production:**
+```javascript
+const outputIntermediateSteps = false;
+```
+
+2. **Profile transforms:**
+```bash
+node --prof \
+  mitmproxy/src/javascript/refactor-obfuscated-code-jscodeshift.js \
+  input.js output.js
+
+node --prof-process isolate-*.log > profile.txt
+```
+
+3. **Pre-compute transformations:**
+- Use `refactor_script_on_fly = False`
+- Manually generate `deobfuscated.js` once
+- Serve the cached version
+
+4. **Optimize transform logic:**
+- Avoid redundant AST traversals
+- Use more specific node queries
+- Cache intermediate results
+</Accordion>
+
+### High Memory Usage
+
+<Accordion title="Problem: Node.js runs out of memory">
+**Symptom:** `FATAL ERROR: Reached heap limit Allocation failed`
+
+**Solutions:**
+
+```bash
+# Increase heap size
+node --max-old-space-size=4096 script.js
+
+# Monitor memory usage
+node --expose-gc --trace-gc script.js
+```
+
+Consider splitting large obfuscated files into smaller chunks for processing.
+</Accordion>
+
+## Testing Issues
+
+### Jest Tests Failing
+
+<Accordion title="Problem: npm test fails">
+**Symptom:** Test suite errors.
+
+**Solutions:**
+
+1. Verify Babel configuration:
+```json
+// .babelrc or babel.config.js should exist
+{
+  "presets": ["@babel/preset-env"]
+}
+```
+
+2. Clear Jest cache:
+```bash
+npx jest --clearCache
+npm test
+```
+
+3. Run specific test:
+```bash
+npx jest refactor-obfuscated-code-jscodeshift-common.test.js
+```
+</Accordion>
+
+## Unknown Issues
+
+### Getting Help
+
+If you encounter an issue not covered here:
+
+<Steps>
+
+<Step title="Gather Information">
+Collect relevant details:
+- Error messages (full stack trace)
+- Node.js version: `node --version`
+- Python version: `python --version`
+- Operating system
+- Steps to reproduce
+</Step>
+
+<Step title="Check Recent Changes">
+bet365 frequently updates their code:
+
+```bash
+# Check if obfuscated code changed recently
+ls -lt mitmproxy/src/javascript/obfuscated/
+
+# Compare with your current code
+diff mitmproxy/src/javascript/obfuscated-new-raw.js \
+     mitmproxy/src/javascript/obfuscated/<latest>.js
+```
+</Step>
+
+<Step title="Enable Verbose Logging">
+Get more diagnostic information:
+
+```bash
+# mitmproxy with verbose output
+mitmproxy -s mitmproxy/src/python/main/download-payload.py -v
+
+# Node.js with debugging
+node --inspect --inspect-brk script.js
+```
+</Step>
+
+<Step title="Test in Isolation">
+Narrow down the issue:
+
+```bash
+# Test individual transform
+node mitmproxy/src/javascript/refactor-obfuscated-code-jscodeshift-0.js
+
+# Test with minimal input
+echo "void 0" | node transform-test.js
+```
+</Step>
+
+</Steps>
+
+## Common Error Messages
+
+### "oldString not found in content"
+
+**Cause:** The Edit tool couldn't find the exact string to replace.
+
+**Solution:** Check for whitespace differences, ensure you're reading the file first, and verify the string exists.
+
+### "Cannot find module"
+
+**Cause:** Missing Node.js dependency.
+
+**Solution:**
+```bash
+npm install
+```
+
+### "EADDRINUSE: address already in use"
+
+**Cause:** Port 8080 already in use.
+
+**Solution:**
+```bash
+# Find process using port 8080
+lsof -i :8080
+
+# Kill the process
+kill -9 <PID>
+
+# Or use different port
+mitmproxy -s mitmproxy/src/python/main/download-payload.py -p 8081
+```
+
+### "SyntaxError: Unexpected token"
+
+**Cause:** Invalid JavaScript input or output from transform.
+
+**Solution:** Validate at each step using `node --check filename.js`
+
+## Best Practices for Avoiding Issues
+
+<Tip>
+**Use Version Control**: Keep track of working configurations so you can roll back if something breaks.
+</Tip>
+
+<Tip>
+**Test Incrementally**: When adding new transforms, test each one individually before adding to the chain.
+</Tip>
+
+<Tip>
+**Monitor bet365 Changes**: Set up automated checks to detect when bet365 updates their obfuscation patterns.
+</Tip>
+
+<Tip>
+**Document Your Changes**: Comment your custom transforms and keep notes on what patterns they handle.
+</Tip>
+
+<Warning>
+Always keep backup copies of working obfuscated code and transforms. bet365's frequent updates can break functionality.
+</Warning>

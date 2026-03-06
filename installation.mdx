@@ -1,0 +1,239 @@
+---
+title: Installation
+description: Set up your environment with Python, Node.js, and all required dependencies
+---
+
+# Installation
+
+This guide will walk you through setting up bet365-re-js on your system. The project requires both Python and Node.js environments.
+
+## Prerequisites
+
+Before you begin, ensure you have the following tools installed:
+
+<CardGroup cols={2}>
+  <Card title="Python Environment Manager" icon="python">
+    **miniforge** or **miniconda** for managing Python environments
+  </Card>
+  
+  <Card title="Node.js Version Manager" icon="node">
+    **nvm** (Node Version Manager) for managing Node.js versions
+  </Card>
+</CardGroup>
+
+<Note>
+Using miniforge/miniconda for a fresh Python environment is recommended. This allows you to experiment with dependencies and delete the environment without affecting your system Python installation.
+</Note>
+
+## Step 1: Python Environment Setup
+
+### Create a New Conda Environment
+
+The project requires Python 3.12. You can create a new conda environment with the provided script:
+
+```bash
+source new-conda-environment.sh
+```
+
+This script does the following:
+- Creates a new conda environment named `bet365-re-js`
+- Installs Python 3.12
+- Activates the environment
+- Installs pip dependencies automatically
+
+<Accordion title="What's in new-conda-environment.sh?">
+```bash
+#!/usr/bin/env bash
+
+conda create -n bet365-re-js python=3.12 && \
+conda activate bet365-re-js
+
+./python-dependencies.sh
+```
+</Accordion>
+
+### Install Python Dependencies Manually (Optional)
+
+If you skipped creating a new conda environment or want to use your existing Python environment, install dependencies manually:
+
+```bash
+./python-dependencies.sh
+```
+
+<Accordion title="What's installed?">
+The script installs dependencies from `mitmproxy/src/python/requirements-test.txt`, which includes:
+
+**Core Dependencies:**
+- `mitmproxy` - For intercepting and modifying HTTP/HTTPS traffic
+- `jsbeautifier` - For formatting JavaScript output
+- `rjsmin` - For minifying JavaScript code
+
+**Testing Dependencies:**
+- `playwright` - For browser automation testing
+- `pytest` - Testing framework
+- `pytest-playwright` - Playwright integration for pytest
+</Accordion>
+
+## Step 2: Node.js Setup
+
+### Verify Node.js Installation
+
+Check if Node.js is already installed:
+
+```bash
+node --version
+```
+
+### Install Node.js with nvm
+
+If Node.js is not installed, use nvm to install the version specified in `.nvmrc`:
+
+```bash
+nvm install $(cat .nvmrc) && nvm use
+```
+
+The project uses **Node.js v22.15.0** (specified in `.nvmrc`).
+
+<Note>
+At the time of project creation, the latest LTS version was v22.13.0, but the project has been updated to v22.15.0.
+</Note>
+
+### Update npm (Optional)
+
+If you're using an older version of npm, update it to the latest version:
+
+```bash
+npm update -g npm
+```
+
+## Step 3: Install Node.js Dependencies
+
+Install all required npm packages:
+
+```bash
+npm install
+```
+
+<Accordion title="What packages are installed?">
+**Production Dependencies:**
+```json
+{
+  "escodegen": "^2.1.0",
+  "glob": "^11.0.0",
+  "jscodeshift": "^0.16.1",
+  "npm": "^10.8.2",
+  "recast": "^0.23.9",
+  "uuid": "^11.0.4"
+}
+```
+
+**Development Dependencies:**
+```json
+{
+  "@babel/core": "^7.26.0",
+  "@babel/preset-env": "^7.26.0",
+  "babel-jest": "^29.7.0",
+  "eslint-plugin-jest": "^28.9.0",
+  "jest": "^29.7.0"
+}
+```
+
+**Key packages:**
+- `jscodeshift` - AST transformation framework
+- `recast` - JavaScript parser and code generator preserving formatting
+- `escodegen` - ECMAScript code generator
+- `jest` - Testing framework for JavaScript transformations
+</Accordion>
+
+## Step 4: Verify Installation
+
+Verify that everything is set up correctly:
+
+<Steps>
+  <Step title="Check Python Environment">
+    ```bash
+    python --version
+    # Should output: Python 3.12.x
+    ```
+  </Step>
+  
+  <Step title="Check Node.js">
+    ```bash
+    node --version
+    # Should output: v22.15.0
+    ```
+  </Step>
+  
+  <Step title="Verify mitmproxy">
+    ```bash
+    mitmproxy --version
+    # Should output mitmproxy version information
+    ```
+  </Step>
+  
+  <Step title="Run Tests (Optional)">
+    ```bash
+    npm test
+    # Runs Jest test suite for AST transformations
+    ```
+  </Step>
+</Steps>
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="Python dependencies fail to install">
+    Make sure you have pip installed and updated:
+    ```bash
+    conda install pip
+    pip install --upgrade pip
+    ```
+    
+    Then try installing dependencies again:
+    ```bash
+    ./python-dependencies.sh
+    ```
+  </Accordion>
+  
+  <Accordion title="Node.js version mismatch">
+    Ensure you're using the correct Node.js version:
+    ```bash
+    nvm use
+    ```
+    
+    If you get an error, install the version first:
+    ```bash
+    nvm install 22.15.0
+    nvm use 22.15.0
+    ```
+  </Accordion>
+  
+  <Accordion title="mitmproxy not found">
+    Make sure your conda environment is activated:
+    ```bash
+    conda activate bet365-re-js
+    ```
+    
+    If still not found, reinstall dependencies:
+    ```bash
+    pip install -r mitmproxy/src/python/requirements-test.txt
+    ```
+  </Accordion>
+  
+  <Accordion title="Permission denied on shell scripts">
+    Make the scripts executable:
+    ```bash
+    chmod +x new-conda-environment.sh
+    chmod +x python-dependencies.sh
+    chmod +x mitmproxy.sh
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Next Steps
+
+Once installation is complete, proceed to the [Quickstart](/quickstart) guide to start intercepting and deobfuscating JavaScript!
+
+<Card title="Quickstart Guide" icon="rocket" href="/quickstart">
+  Learn how to start mitmproxy, configure your browser, and see deobfuscated JavaScript in action
+</Card>

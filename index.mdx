@@ -1,97 +1,74 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
+title: "Bet365 RE JS"
+description: "Reverse engineer obfuscated JavaScript from bet365.com using AST manipulation and mitmproxy interception"
 ---
 
-## Setting up
+<div style={{
+  background: '#f0f0f0',
+  padding: '3rem 2rem',
+  borderRadius: '4px',
+  marginBottom: '2rem'
+}}>
+  <h1 style={{
+    fontFamily: 'monospace',
+    fontSize: '36px',
+    fontWeight: '700',
+    color: '#0c0c0c',
+    marginBottom: '1rem'
+  }}>Bet365 RE JS</h1>
+  <p style={{
+    fontFamily: 'monospace',
+    fontSize: '16px',
+    color: '#333333',
+    marginBottom: '1.5rem'
+  }}>
+    A powerful toolkit for deobfuscating JavaScript from bet365.com using AST manipulation and proxy interception.
+  </p>
+  <a href="/quickstart" style={{
+    display: 'inline-block',
+    background: '#1976d2',
+    color: '#ffffff',
+    padding: '0.75rem 1.5rem',
+    borderRadius: '4px',
+    fontFamily: 'monospace',
+    textDecoration: 'none',
+    fontWeight: '400'
+  }}>Get Started →</a>
+</div>
 
-Get your documentation site up and running in minutes.
+## Key Features
 
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
-
-## Make it yours
-
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
+<CardGroup cols={2}>
+  <Card title="AST-Based Deobfuscation" icon="code-branch" href="/concepts/ast-manipulation">
+    Multi-stage JavaScript transformation using jscodeshift with 11+ refactor scripts
   </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
+  <Card title="mitmproxy Integration" icon="network-wired" href="/concepts/mitmproxy-integration">
+    Intercept and replace obfuscated code on-the-fly in your browser
   </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
+  <Card title="State Tracking" icon="chart-line" href="/reference/global-state">
+    Debug utilities for tracking global state changes and execution context
   </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
+  <Card title="Code Rotation Support" icon="rotate" href="/concepts/obfuscated-code-rotation">
+    Handle frequent obfuscated code updates with versioning system
   </Card>
-</Columns>
+</CardGroup>
 
-## Create beautiful pages
+## Quick Navigation
 
-Everything you need to create world-class documentation.
+<CardGroup cols={3}>
+  <Card title="Installation" icon="download" href="/installation">
+    Set up Node.js, Python, and dependencies
+  </Card>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Intercept your first request in minutes
+  </Card>
+  <Card title="Transform Scripts" icon="wand-magic-sparkles" href="/reference/transform-scripts">
+    Explore the deobfuscation pipeline
+  </Card>
+</CardGroup>
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
-  </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
-  </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
-  </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
-  </Card>
-</Columns>
+## Educational Purpose
 
-## Need inspiration?
-
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+<Note>
+This repository is for **educational purposes only**. It is distributed as-is with no warranty expressed or implied, and no guarantee for accuracy or applicability to any purpose.
+</Note>
